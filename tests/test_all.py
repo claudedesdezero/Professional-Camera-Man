@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import sys
 import tempfile
@@ -14,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 os.environ["PCM_DATA"] = tempfile.mkdtemp(prefix="pcm-test-")
 
 import mocks  # noqa: E402
-from pcm import profile, recommend  # noqa: E402
+from pcm import autotune, profile, recommend  # noqa: E402
 from pcm.adapters import discover  # noqa: E402
 from pcm.adapters.base import AdapterError, split_jpegs  # noqa: E402
 
@@ -268,6 +269,71 @@ class TestRecommend(unittest.TestCase):
         self.assertEqual(len(p["lights"]), 1)
 
 
+ISOS = ["auto"] + [str(i) for i in (100, 200, 400, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 12800)]
+AVS = ["f4.5", "f5.0", "f5.6", "f6.3", "f7.1", "f8.0"]
+SCENE = {"shutter": "1/60", "kelvin": 5600}
+
+
+def simulate(light, iso="400", av="f5.6", tv="1/125", wb="auto", target=(140, 160), curve=2.4, rb=1.4):
+    """Run the whole loop against a fake scene. light = face brightness at ISO 1250, f4.5, 1/60."""
+    s = {"iso": {"value": iso, "options": ISOS}, "aperture": {"value": av, "options": AVS},
+         "shutter": {"value": tv, "options": ["1/50", "1/60", "1/125"]}, "wb": {"value": wb}, "kelvin": {"value": 5200, "min": 2500, "max": 10000}}
+    log = []
+    for n in range(40):
+        i, a, t = (autotune.number(k, s[k]["value"]) for k in ("iso", "aperture", "shutter"))
+        stops = math.log2((i or 800) / 1250) + 2 * math.log2(4.5 / (a or 4.5)) + math.log2((t or 1 / 60) * 60)
+        face = min(255, light * 2 ** (stops / curve))
+        r = autotune.next_step({"face_luma": face, "rb_ratio": rb}, s, list(target), SCENE, n)
+        if r["done"]:
+            return r, s, face, log
+        for k, v in r["set"].items():
+            s[k]["value"] = v
+            log.append((k, v))
+            if k == "kelvin":
+                s["wb"]["value"] = "colortemp"
+    raise AssertionError("never finished: %s" % log)
+
+
+class TestAutotune(unittest.TestCase):
+    def test_numbers(self):
+        for k, v, want in (("shutter", "1/60", 1 / 60), ("aperture", "f4.5", 4.5), ("aperture", "f/2.8", 2.8), ("aperture", 4, 4),
+                           ("iso", "1250", 1250), ("iso", "auto", None), ("shutter", "1/0", None), ("iso", None, None)):
+            self.assertEqual(autotune.number(k, v), want)
+
+    def test_reaches_the_target_from_dark_and_bright(self):
+        for light in (90, 110, 150, 200, 240):
+            for iso in ("100", "400", "1250", "6400", "auto"):
+                for curve in (1.8, 2.4, 3.2):                  # real cameras do not follow the 2.4 curve exactly
+                    r, s, face, log = simulate(light, iso, curve=curve)
+                    self.assertTrue(r["ok"], (light, iso, curve, r, face, log))
+                    self.assertTrue(140 <= face <= 160)
+
+    def test_fixes_shutter_and_white_balance_first(self):
+        _, s, _, log = simulate(150)
+        self.assertEqual(log[:2], [("shutter", "1/60"), ("kelvin", 5600)])
+        self.assertNotIn("kelvin", dict(simulate(150, wb="colortemp")[3]))     # a fixed white balance is respected
+
+    def test_gives_up_towards_the_light(self):
+        r, s, _, _ = simulate(45)
+        self.assertEqual((r["reason"], s["iso"]["value"], s["aperture"]["value"]), ("need_light", "6400", "f4.5"))
+        r, s, _, _ = simulate(255, target=(30, 40), iso="100", av="f8.0")
+        self.assertEqual(r["reason"], "too_much_light")
+
+    def test_opens_the_aperture_before_a_noisy_iso(self):
+        log = simulate(90, "3200")[3]
+        self.assertIn("aperture", dict(log))
+        self.assertLess([k for k, _ in log].index("aperture"), [k for k, _ in log].index("iso") if "iso" in dict(log) else 99)
+
+    def test_refuses(self):
+        s = {"iso": {"value": "400", "options": ISOS}}
+        m = {"face_luma": 80, "rb_ratio": 1.3}
+        self.assertEqual(autotune.next_step(m, s, [140, 160], SCENE, recording=True)["reason"], "recording")
+        self.assertEqual(autotune.next_step(m, {}, [140, 160], SCENE)["reason"], "no_control")
+        self.assertEqual(autotune.next_step({"face_luma": 80, "rb_ratio": 0.4}, s, [140, 160], SCENE)["reason"], "no_face")
+        with self.assertRaises(ValueError):
+            autotune.next_step({"face_luma": "nan"}, s, [140, 160], SCENE)
+
+
 class TestServer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -297,7 +363,7 @@ class TestServer(unittest.TestCase):
     def test_end_to_end(self):
         s, meta, hdr = self.call("GET", "/api/meta")
         self.assertEqual(s, 200)
-        self.assertEqual(hdr["X-Created-By"], "Created by Caleb Elizondo")
+        self.assertEqual(hdr["X-Created-By"], "Created by Caleb Elizondo / Claude desde Cero")
         self.assertIn("canon_ccapi", [a["id"] for a in meta["adapters"]])
         self.assertEqual(self.call("GET", "/api/profile")[1], {})
 
@@ -320,6 +386,15 @@ class TestServer(unittest.TestCase):
         self.assertEqual((s, r["failed"]), (200, []))
         self.assertEqual(self.cam.settings["iso"]["value"], "1600")
         self.assertEqual(self.cam.settings["colortemperature"]["value"], 5900)
+
+        wait(lambda: self.call("GET", "/api/state")[1]["settings"]["shutter"]["value"] == "1/50")
+        s, r, _ = self.call("POST", "/api/autotune", {"measured": {"face_luma": 190, "rb_ratio": 1.3}, "target": "style", "rounds": 3})
+        self.assertEqual((s, r["done"], r["set"]), (200, False, {"shutter": "1/60"}))
+        self.assertEqual(self.cam.settings["tv"]["value"], "1/60")
+        s, r, _ = self.call("POST", "/api/autotune", {"measured": {"face_luma": 190, "rb_ratio": 1.3}, "target": "style", "rounds": 4})
+        self.assertEqual(list(r["set"]), ["iso"])
+        self.assertEqual(self.cam.settings["iso"]["value"], r["set"]["iso"])
+        self.assertEqual(self.call("POST", "/api/autotune", {})[0], 400)
 
         self.assertEqual(self.call("POST", "/api/scenes", {"name": "Mine", "settings": {"iso": "800"}})[1]["Mine"], {"iso": "800"})
         self.assertEqual(self.call("DELETE", "/api/scenes/Mine")[1], {})

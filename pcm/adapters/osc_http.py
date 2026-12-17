@@ -9,6 +9,9 @@ import urllib.request
 
 from .base import Adapter, AdapterError, Unsupported, blank_state, http, split_jpegs
 
+# Insta360 asks for both on every request; other OSC cameras ignore them.
+_HEADERS = {"Accept": "application/json", "X-XSRF-Protected": "1"}
+
 
 class OSCHTTP(Adapter):
     id = "osc_http"
@@ -18,7 +21,7 @@ class OSCHTTP(Adapter):
     docs_url = "https://developers.google.com/streetview/open-spherical-camera"
     capabilities = ("record", "liveview", "iso", "shutter", "wb", "battery")
     fields = [
-        {"key": "host", "label": "Camera address", "default": "192.168.1.1", "help": "Often 192.168.1.1 on the camera's own Wi-Fi."},
+        {"key": "host", "label": "Camera address", "default": "192.168.1.1", "help": "On the camera's own Wi-Fi: often 192.168.1.1; Insta360 ONE X, X2, R, RS, X3, X4, X5 use 192.168.42.1."},
         {"key": "port", "label": "Port", "default": 80, "help": "80."},
     ]
     _OPT = {"iso": "iso", "shutter": "shutterSpeed", "wb": "whiteBalance"}
@@ -31,7 +34,7 @@ class OSCHTTP(Adapter):
         return "http://%s:%s%s" % (self.cfg["host"], self.cfg["port"], path)
 
     def _cmd(self, name, params=None):
-        j = http("POST", self._u("/osc/commands/execute"), {"name": name, "parameters": params or {}})
+        j = http("POST", self._u("/osc/commands/execute"), {"name": name, "parameters": params or {}}, headers=_HEADERS)
         if j.get("state") == "error":
             raise AdapterError((j.get("error") or {}).get("message", "OSC error"))
         return j
@@ -39,8 +42,8 @@ class OSCHTTP(Adapter):
     def poll(self):
         st = blank_state()
         try:
-            info = http("GET", self._u("/osc/info"))
-            state = http("POST", self._u("/osc/state"), {}).get("state", {})
+            info = http("GET", self._u("/osc/info"), headers=_HEADERS)
+            state = http("POST", self._u("/osc/state"), {}, headers=_HEADERS).get("state", {})
         except AdapterError:
             return st
         st["connected"], st["model"] = True, info.get("model")
@@ -75,7 +78,7 @@ class OSCHTTP(Adapter):
             if self._stream is None:
                 req = urllib.request.Request(self._u("/osc/commands/execute"), method="POST",
                                              data=json.dumps({"name": "camera.getLivePreview"}).encode(),
-                                             headers={"Content-Type": "application/json"})
+                                             headers={"Content-Type": "application/json", **_HEADERS})
                 self._stream, self._buf = urllib.request.urlopen(req, timeout=6), b""
             while True:
                 chunk = self._stream.read(4096)

@@ -8,7 +8,7 @@ import threading
 import time
 import urllib.parse
 
-from . import CREDIT, CREDIT_URL, __version__, profile as prof, recommend
+from . import CREDIT, CREDIT_URL, __version__, autotune, profile as prof, recommend
 from .adapters import AdapterError, Unsupported, discover
 from .adapters.base import blank_state
 
@@ -242,6 +242,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 except (AdapterError, Unsupported) as e:
                     failed.append({"key": k, "error": str(e)})
             return self.send_json(200, {"failed": failed})
+        if path == "/api/autotune":
+            # One round: the browser sends what it measured, this decides and applies a single change.
+            a, st = self.need(), studio.state
+            if not st.get("connected") or studio.released:
+                raise AdapterError("the camera is not connected")
+            rec = recommend.recommend(prof.load() or prof.normalize({}))
+            tg = (rec["targets_reference"] if d.get("target") == "ref" else None) or rec["targets_style"]
+            r = autotune.next_step(d["measured"], st.get("settings") or {}, tg["face_luma"], rec["scene"],
+                                   int(d.get("rounds") or 0), bool(st.get("recording")))
+            for k, v in r["set"].items():
+                a.set(k, v)
+                # the next round may arrive before the next poll: remember what was just set
+                st["settings"].setdefault(k, {})["value"] = v
+                if k == "kelvin" and "wb" in st["settings"]:
+                    st["settings"]["wb"]["value"] = "colortemp"
+            return self.send_json(200, {**r, "target": tg["face_luma"]})
         if path == "/api/zoom":
             self.need().zoom(d["dir"])
             return self.send_json(200, {"ok": True})

@@ -1,11 +1,12 @@
 /* Professional Camera Man — shared bits: language, API helper, toast, credit footer. */
 const PCM = (() => {
-  const CREDIT = 'Created by Caleb Elizondo';
-  const CREDIT_URL = 'https://github.com/cbdreamer11';
+  const CREDIT = 'Created by Caleb Elizondo / Claude desde Cero';
+  const CREDIT_URL = 'https://www.youtube.com/@ClaudeDesdeCero';
+  const LOGO = '<svg viewBox="0 0 240 240" width="18" height="18" aria-hidden="true"><circle cx="120" cy="120" r="120" fill="#E2642E"/><g transform="translate(68 50)"><path fill="#121316" d="M99.6 44A50 50 0 0 0 0 50V90A50 50 0 0 0 99.6 96H73.4A24 26 0 0 1 26 90V50A24 26 0 0 1 73.4 44Z"/><path fill="#F7F0E4" d="M78 50h26v40H78z"/></g></svg>';
 
   const DICT = {
     en: {
-      app: 'Professional Camera Man', studio: 'Studio', setup: 'Setup', teleprompter: 'Teleprompter',
+      created_by: 'Created by', app: 'Professional Camera Man', studio: 'Studio', setup: 'Setup', teleprompter: 'Teleprompter',
       rec: 'REC', stop: 'STOP', cancel: 'CANCEL', ready: 'Ready', no_camera: 'No camera', connecting: 'Connecting to the camera…',
       connect_hint: 'Turn it on and enable its network/remote control. Details in Setup.', recording: 'Recording',
       zoom: 'Zoom (hold)', wide: '− Wide', tele: 'Tele +', focus: 'Focus', af: 'AF',
@@ -29,6 +30,15 @@ const PCM = (() => {
       face_ok: 'Face brightness is inside the target.',
       cheek_high: 'Too much contrast between cheeks. Add fill (or bring it closer), or move the key closer to the camera axis.',
       cheek_low: 'Very flat. Swing the key light farther off axis or lower the fill.', cheek_ok: 'Cheek contrast is inside the target.',
+      at_go: '✨ Adjust for me', at_stop: 'Stop adjusting', at_undo: 'Undo', at_undone: 'Back to how it was.',
+      at_sit: 'Sit in the box and look at the lens. Starting…', at_still: 'Hold still for a moment…',
+      at_set: 'Face {v} → {k} {x}', at_on_target: 'Ready. Face {v}, target {lo}–{hi}.',
+      at_closest: 'Face {v}: the closest your camera steps allow (target {lo}–{hi}).',
+      at_need_light: 'The camera has no more room: it still needs {s} stop. Bring the key light closer or turn it up, then try again.',
+      at_too_much_light: 'The camera has no more room: {s} stop too bright. Dim the key light or move it back, then try again.',
+      at_no_face: 'I do not see a face in the box. Sit in the middle; if you already are, the white balance is too blue: use the white card first.',
+      at_no_control: 'The camera does not let me change ISO or aperture right now. Put it in manual video mode.',
+      at_recording: 'It is recording: I will not touch the settings.', at_no_picture: 'There is no picture on the monitor to measure.',
       countdown_cancel: 'Tap REC again to cancel', cam_starts: 'Camera starts in {n}', text_starts: '● Recording · text starts in {n}',
       busy: 'The camera cannot record right now (memory card inserted? still on its menu?)',
       server_off: 'The studio server is not running.', reference: 'Reference',
@@ -43,7 +53,7 @@ const PCM = (() => {
       started_with: 'Open source — free to use. Keep the credit.', done: 'Done', wiz_next: 'Next', wiz_back: 'Back', wiz_finish: 'Save and open the studio',
     },
     es: {
-      app: 'Professional Camera Man', studio: 'Estudio', setup: 'Configuración', teleprompter: 'Teleprompter',
+      created_by: 'Creado por', app: 'Professional Camera Man', studio: 'Estudio', setup: 'Configuración', teleprompter: 'Teleprompter',
       rec: 'GRABAR', stop: 'DETENER', cancel: 'CANCELAR', ready: 'Lista', no_camera: 'Sin cámara', connecting: 'Conectando con la cámara…',
       connect_hint: 'Enciéndela y activa su red/control remoto. Detalles en Configuración.', recording: 'Grabando',
       zoom: 'Zoom (mantén)', wide: '− Abrir', tele: 'Cerrar +', focus: 'Enfoque', af: 'AF',
@@ -67,6 +77,15 @@ const PCM = (() => {
       face_ok: 'El brillo de la cara está dentro de la meta.',
       cheek_high: 'Demasiado contraste entre mejillas. Agrega relleno (o acércalo), o acerca la luz principal al eje de la cámara.',
       cheek_low: 'Se ve muy plano. Abre más la luz principal respecto al eje o baja el relleno.', cheek_ok: 'El contraste entre mejillas está dentro de la meta.',
+      at_go: '✨ Ajustar por mí', at_stop: 'Detener ajuste', at_undo: 'Deshacer', at_undone: 'Quedó como estaba.',
+      at_sit: 'Siéntate en el recuadro y mira al lente. Empiezo…', at_still: 'Quédate quieto un momento…',
+      at_set: 'Cara {v} → {k} {x}', at_on_target: 'Listo. Cara {v}, meta {lo}–{hi}.',
+      at_closest: 'Cara {v}: lo más cerca que permiten los pasos de tu cámara (meta {lo}–{hi}).',
+      at_need_light: 'La cámara ya no da más: todavía falta {s} paso de luz. Acerca la luz principal o súbela, y vuelve a intentar.',
+      at_too_much_light: 'La cámara ya no da más: sobra {s} paso de luz. Baja la luz principal o aléjala, y vuelve a intentar.',
+      at_no_face: 'No veo una cara en el recuadro. Siéntate al centro; si ya estás ahí, el balance está muy azul: usa primero la hoja blanca.',
+      at_no_control: 'La cámara no me deja cambiar ISO ni apertura ahora. Ponla en modo de video manual.',
+      at_recording: 'Está grabando: no voy a tocar los ajustes.', at_no_picture: 'No hay imagen en el monitor para medir.',
       countdown_cancel: 'Toca GRABAR otra vez para cancelar', cam_starts: 'La cámara graba en {n}', text_starts: '● Grabando · el texto arranca en {n}',
       busy: 'La cámara no puede grabar ahora (¿tiene tarjeta? ¿está en su menú?)',
       server_off: 'El servidor del estudio no está corriendo.', reference: 'Referencia',
@@ -118,8 +137,8 @@ const PCM = (() => {
     if (document.getElementById('credit')) return;
     const f = document.createElement('footer');
     f.id = 'credit';
-    f.innerHTML = '<a href="' + CREDIT_URL + '" target="_blank" rel="noopener">' + CREDIT + '</a>';
-    document.body.appendChild(f);
+    f.innerHTML = LOGO + '<span><span data-i18n="created_by"></span> Caleb Elizondo / <a href="' + CREDIT_URL + '" target="_blank" rel="noopener">Claude desde Cero</a></span>';
+    document.body.appendChild(f); translate(f);
   }
 
   document.documentElement.lang = lang;

@@ -2,7 +2,7 @@
 
 **Your own camera crew in a browser tab.** One screen that shows your camera, starts and stops the recording, rolls your teleprompter script at the right moment, and tells you — with numbers, for *your* room — what to change in your lights and settings so the picture looks the way you want.
 
-🇪🇸 [Léeme en español](README.es.md) · Created by [Caleb Elizondo](https://github.com/cbdreamer11)
+🇪🇸 [Léeme en español](README.es.md) · Created by Caleb Elizondo / [Claude desde Cero](https://www.youtube.com/@ClaudeDesdeCero)
 
 > **Honest status.** The **Canon (CCAPI)** adapter was built and tested on a real Canon EOS R50 V. The Blackmagic, GoPro, Sony, OSC and Custom adapters are written from the vendors' public documentation or SDK source and covered by automated tests against simulated cameras — **not yet tested on real hardware**. The app labels each adapter *tested* or *untested* on screen. Reports and fixes are very welcome.
 
@@ -15,6 +15,7 @@
 | 🎬 **One-button take** | Press REC: a count-in runs, the camera starts a few seconds before the text so you get clean head-room to edit, the text starts rolling. Press again and everything stops. |
 | 💡 **Setup wizard** | Asks your **look** (corporate, podcast, cinematic, bright, tech, or "match my reference photo"), measures a **reference photo** (brightness, which side the light comes from, cheek contrast, warmth), asks for your **camera and its API**, and your **lights and their distances** — then draws your set from above and tells you what to change. |
 | 🎯 **Look match** | Measures the live monitor against your reference/style: face brightness, cheek ratio, light side, warmth. Says things like *"Face is 21% under the target: ≈ +0.8 stop — raise ISO to ~1600, or move the key light from 100 to ~75 cm."* |
+| ✨ **Adjust for me** | Press it and sit still: it fixes the shutter and white balance, measures your face, moves ISO or aperture one step, measures again, and stops at the target. *Undo* puts everything back. If the camera runs out of room it tells you which way to move the light. Needs a camera whose ISO or aperture can be changed over its API; tested with a simulated camera, **not yet on a real one**. |
 | ⚪ **White-card helper** | Hold a white sheet up, press *Measure*: it tells you whether to raise or lower Kelvin. |
 | 🔌 **Bring your own camera API** | Every camera brand is an *adapter* (a small Python file). Or describe any HTTP camera in a JSON file — no code. |
 | 🖥 **No API? No problem** | Choose "video input": any webcam, HDMI capture card, DJI/GoPro/Sony in USB-webcam mode shows up as the monitor, with grid, Look match and teleprompter. |
@@ -24,7 +25,7 @@
 You need **Python 3.8+**. No other dependencies, no accounts, nothing to `pip install`.
 
 ```bash
-git clone https://github.com/cbdreamer11/Professional-Camera-Man.git
+git clone https://github.com/claudedesdezero/Professional-Camera-Man.git
 cd Professional-Camera-Man
 ./install.sh          # macOS / Linux.  Windows:  py pcm.py
 ```
@@ -37,7 +38,7 @@ It asks how you want to describe your studio (browser wizard or terminal), then 
 python3 tests/demo.py        # fake camera + sample set → http://localhost:8771
 ```
 
-**Just the teleprompter?** Open [`web/teleprompter.html`](web/teleprompter.html) in any browser, or use the hosted copy: <https://cbdreamer11.github.io/Professional-Camera-Man/teleprompter.html> (your scripts stay in your browser; nothing is uploaded).
+**Just the teleprompter?** Open [`web/teleprompter.html`](web/teleprompter.html) in any browser, or use the hosted copy: <https://claudedesdezero.github.io/Professional-Camera-Man/teleprompter.html> (your scripts stay in your browser; nothing is uploaded).
 
 ## Setting up with Claude (optional)
 
@@ -51,7 +52,7 @@ Open the folder in [Claude Code](https://claude.com/claude-code) and run **`/set
 | **Blackmagic** Pocket / URSA | REST API (`/control/api/v1`) | ⚠️ untested — from the official doc |
 | **GoPro** HERO9+ | Open GoPro HTTP (endpoints from GoPro's own SDK) | ⚠️ untested — record, battery, card time, resolution/fps, digital zoom, live view (needs `ffmpeg`; live-view pipeline verified with a simulated stream) |
 | **Sony** (legacy Wi-Fi models) | Camera Remote API (JSON-RPC) | ⚠️ untested — newer Alphas need Sony's SDK, see [CAMERAS](docs/CAMERAS.md) |
-| **OSC** (Ricoh Theta, some Insta360…) | Open Spherical Camera | ⚠️ untested |
+| **OSC** (Insta360 X3/X4/X5 and other 360 models, Ricoh Theta) | Open Spherical Camera | ⚠️ untested |
 | **Custom** | Your own JSON description | ⚠️ works as far as your description is right |
 | **Video input** (DJI Osmo, GoPro webcam mode, capture cards, any webcam) | The browser's camera access | ✅ works with anything the browser can see |
 
@@ -90,6 +91,6 @@ Your profile, scenes and private adapters live in `data/`, which is git-ignored.
 
 ## License & credit
 
-[**Professional Camera Man License** — MIT + Attribution](LICENSE). Free for personal **and commercial** use, modify it, sell what you build with it. **One condition: keep the "Created by Caleb Elizondo" credit visible in the interface** (it is the footer of every page, already in place). Camera brand names belong to their owners; this project is independent of all of them. No warranty.
+[**Professional Camera Man License** — MIT + Attribution](LICENSE). Free for personal **and commercial** use, modify it, sell what you build with it. **One condition: keep the credit "Created by Caleb Elizondo / Claude desde Cero" visible in the interface, with its logo and link** (it is the footer of every page, already in place). Camera brand names belong to their owners; this project is independent of all of them. No warranty.
 
-© 2026 Caleb Elizondo · <https://github.com/cbdreamer11>
+<p align="center"><img src="docs/logo-claude-desde-cero.svg" width="28" alt="Claude desde Cero"><br>Created by Caleb Elizondo / <a href="https://www.youtube.com/@ClaudeDesdeCero">Claude desde Cero</a> · © 2026</p>

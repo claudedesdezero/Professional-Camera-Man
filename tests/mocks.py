@@ -40,7 +40,8 @@ class Mock:
         self.srv.shutdown()
 
 
-def canon_mock():
+def canon_mock(picture=None):
+    """picture: optional function(settings) -> JPEG bytes, so the live view can react to the settings."""
     state = {"rec": False, "live": False}
     settings = {"iso": {"value": "1250", "ability": ["800", "1250", "1600"]},
                 "av": {"value": "f4.5", "ability": ["f4", "f4.5", "f5.6"]},
@@ -76,7 +77,7 @@ def canon_mock():
             state["live"] = body["liveviewsize"] != "off"
             return 200, {}
         if path == "/ccapi/ver100/shooting/liveview/flip":
-            return (200, JPEG) if state["live"] else (503, {"message": "Mode not supported"})
+            return (200, picture(settings) if picture else JPEG) if state["live"] else (503, {"message": "Mode not supported"})
         if path == "/ccapi/ver100/shooting/control/recbutton":
             if not state["live"]:
                 return 503, {"message": "Device busy"}

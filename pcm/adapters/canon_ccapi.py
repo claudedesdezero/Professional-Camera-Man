@@ -228,6 +228,8 @@ class CanonCCAPI(Adapter):
         raw = _RAW_KEY.get(key, key)
         if key == "kelvin" and (self._est.get("wb") or {}).get("value") != "colortemp":
             self._json("PUT", "/ccapi/ver100/shooting/settings/wb", {"value": "colortemp"})
+            if isinstance(self._est.get("wb"), dict):
+                self._est["wb"]["value"] = "colortemp"
         if key == "kelvin":
             value = int(value)
         self._json("PUT", "/ccapi/ver100/shooting/settings/" + raw, {"value": value})

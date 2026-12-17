@@ -26,5 +26,13 @@ All of this is standard practice. The app turns it into numbers for the distance
 ## How Look match measures
 In the browser, on the monitor image (never uploaded): brightness is the picture's own 0–255 value (gamma-coded) of a box at the centre of the frame; the **cheek ratio** compares the left and right halves of that box (gamma 2.4 converts between that and a lighting ratio); **warmth** is red/blue of the face; **light side** is the brighter half. Sit in the middle of the frame while measuring. It describes the *picture*, not your lights: a camera in a flat/log profile will read differently from a display-ready one — compare like with like (reference photos should be display-ready).
 
+## How *Adjust for me* decides
+One change per round, measured again on the live picture each time (`pcm/autotune.py`):
+1. Shutter to the flicker-safe speed; white balance out of *auto* to your lights' Kelvin; ISO and aperture out of *auto*.
+2. Face too dark: ISO up to 3200, then open the aperture, then ISO up to 6400. Too bright: ISO down first, then close the aperture.
+3. It stops inside the target, or when the camera's steps cannot get closer, or when it runs out of room: then it is the light's turn. It never touches anything while recording.
+
+It measures the box in the middle of the frame, it does not recognise faces: sit in it. A blue backdrop or an empty chair is rejected because skin is redder than it is blue; a warm-coloured wall could fool it. It does not fix contrast between cheeks: that is done by moving lights. White balance is set from your lights' Kelvin; check it with the white card.
+
 ## Eyeball checks that still beat any app
 * Catchlights in both eyes. * No dark pits under the brow (key too high). * No flashlight-under-chin look (key too low). * A thin bright edge on hair/shoulders from the back light. * Skin that doesn't change colour from one cheek to the other.

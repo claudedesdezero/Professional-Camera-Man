@@ -1,7 +1,7 @@
 {
   "name": "Professional Camera Man",
   "short_name": "Camera Man",
-  "description": "Camera control, teleprompter and look-matching for any camera with an API. Created by Caleb Elizondo.",
+  "description": "Camera control, teleprompter and look-matching for any camera with an API. Created by Caleb Elizondo / Claude desde Cero.",
   "id": "/", "start_url": "/", "scope": "/", "display": "standalone",
   "background_color": "#0b0b0c", "theme_color": "#0b0b0c",
   "icons": [

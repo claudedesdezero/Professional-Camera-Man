@@ -154,6 +154,8 @@
     <div class="card" id="cLook">
       <div class="et" data-i18n="look_title"></div>
       <div class="seg"><button id="lkRef"><span data-i18n="look_vs_ref"></span></button><button id="lkStyle"><span data-i18n="look_vs_style"></span></button></div>
+      <div class="fila" style="margin:.4rem 0"><button id="atGo" class="primary" style="flex:2"></button><button id="atUndo" class="hide" style="flex:1"><span data-i18n="at_undo"></span></button></div>
+      <div id="atOut" class="chico"></div>
       <div id="lookOut" class="chico" data-i18n="look_measuring"></div>
       <div class="et" style="margin-top:.6rem" data-i18n="white_card"></div>
       <div class="chico" data-i18n="white_card_help"></div>
@@ -205,7 +207,7 @@ async function tick(){
   if (st.recording != null) setRec(!!st.recording);
   paintAll();
 }
-function paintAll(){ paintInfo(); paintDials(); paintRec(); paintMonitor(); PCM.translate(); paintTp(); paintStudio(); }
+function paintAll(){ paintInfo(); paintDials(); paintRec(); paintMonitor(); PCM.translate(); paintTp(); paintStudio(); paintTune(); }
 
 /* ---------- monitor ---------- */
 let monitorMode = null;
@@ -517,6 +519,53 @@ function measureLook(){
   tips.push(m.cheek_ratio > tg.cheek_ratio[1] ? t('cheek_high') : m.cheek_ratio < tg.cheek_ratio[0] ? t('cheek_low') : t('cheek_ok'));
   out.innerHTML += '<ul style="padding-left:1.1rem;margin:.4rem 0 0">' + tips.map(x => '<li>' + x + '</li>').join('') + '</ul>';
 }
+/* ---------- Adjust for me: measure → one change → measure again (decisions: pcm/autotune.py) ---------- */
+let atRun = 0, atBefore = null;
+const AT_KEYS = ['wb', 'kelvin', 'aperture', 'shutter', 'iso'], median = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+function paintTune(){
+  $('#atGo').textContent = atRun ? t('at_stop') : t('at_go');
+  $('#atGo').disabled = !atRun && (!st.connected || st.released || recOn || enCuenta || !(st.settings.iso || st.settings.aperture));
+  $('#atUndo').classList.toggle('hide', !!atRun || !atBefore);
+}
+/* Median of several frames: one blink or one hand in front of the face must not decide the exposure. */
+async function tuneMeasure(id){
+  const s = [];
+  for (let i = 0; i < 6 && atRun === id; i++){ let m = null; try { m = Look.analyze(monitorEl()); } catch(e){} if (m) s.push(m); await esp(150); }
+  if (s.length < 3) return null;
+  const f = s.map(m => m.face_luma);
+  return {face_luma: median(f), rb_ratio: median(s.map(m => m.rb_ratio)), spread: Math.max(...f) - Math.min(...f)};
+}
+$('#atGo').onclick = async () => {
+  if (atRun){ atRun = 0; paintTune(); return; }
+  const id = atRun = Date.now(), out = $('#atOut'), log = [];
+  const say = x => { log.push(x); out.innerHTML = ''; for (const l of log.slice(-7)){ const d = document.createElement('div'); d.textContent = l; out.appendChild(d); } };
+  atBefore = {}; for (const k of AT_KEYS) if (st.settings[k]) atBefore[k] = st.settings[k].value;
+  const before = atBefore; let changed = false;
+  paintTune(); paintBoxes(true); say(t('at_sit')); await esp(2500);
+  try {
+    for (let n = 0, shaky = 0; atRun === id; n++){
+      if (recOn || enCuenta){ say(t('at_recording')); break; }
+      const m = await tuneMeasure(id); if (atRun !== id) break;
+      if (!m){ say(t('at_no_picture')); break; }
+      if (m.spread > 25 && shaky++ < 4){ n--; say(t('at_still')); await esp(700); continue; }
+      const r = await api('POST', '/api/autotune', {measured: m, rounds: n, target: lookSource});
+      if (r.done){ say((r.ok ? '✓ ' : '') + t('at_' + r.reason, {v: m.face_luma, lo: r.target[0], hi: r.target[1], s: Math.abs(r.stops).toFixed(1)})); break; }
+      for (const k in r.set){ changed = true; say(t('at_set', {v: m.face_luma, k: t(k), x: fmt(k, r.set[k])}));
+        if (st.settings[k]) st.settings[k].value = r.set[k]; tocado[k] = Date.now() + 1500; }
+      paintDials(); await esp(1300);                       // the camera and its live view need a moment to show the change
+    }
+  } catch(e){ say(t('failed') + ': ' + e.message); }
+  if (!changed) atBefore = null; else atBefore = before;
+  if (atRun === id) atRun = 0;
+  if (!$('#bLook').classList.contains('on')) paintBoxes(false);
+  paintTune();
+};
+$('#atUndo').onclick = async () => {
+  const set = Object.assign({}, atBefore); if (set.wb && set.wb !== 'colortemp') delete set.kelvin;   // setting Kelvin would leave auto WB
+  const r = await api('POST', '/api/apply', {settings: set}).catch(e => ({failed: [{key: e.message}]}));
+  if (r.failed.length) return toast(t('failed') + ': ' + r.failed.map(f => f.key).join(', '));
+  atBefore = null; $('#atOut').textContent = t('at_undone'); paintTune();
+};
 $('#wcMeasure').onclick = async () => {
   paintBoxes(true);
   let c; try { c = Look.card(monitorEl()); } catch(e){}

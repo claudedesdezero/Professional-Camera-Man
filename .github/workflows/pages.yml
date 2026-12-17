@@ -1,4 +1,4 @@
-# Publishes web/ so the teleprompter works online at https://cbdreamer11.github.io/Professional-Camera-Man/teleprompter.html
+# Publishes web/ so the teleprompter works online at https://claudedesdezero.github.io/Professional-Camera-Man/teleprompter.html
 name: pages
 on:
   push: { branches: [main] }
